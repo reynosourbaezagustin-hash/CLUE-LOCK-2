@@ -1,0 +1,1226 @@
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLUE LOCK — Secret Password Game</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Space Grotesk, Plus Jakarta Sans, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070b14',
+            vault: '#0e1526',
+            vaultLight: '#162038',
+            teamA: '#38bdf8',
+            teamB: '#c084fc',
+            emeraldNeon: '#34d399',
+            crimsonNeon: '#fb7185',
+            goldNeon: '#fbbf24',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #070b14;
+      --team-a: #38bdf8;
+      --team-b: #c084fc;
+      --active-accent: #38bdf8;
+      --active-glow: rgba(56, 189, 248, 0.22);
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Subtle Cyber-Grid & Ambient Radial Lighting */
+    .cyber-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image: 
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 84% 18%, rgba(192, 132, 252, 0.13) 0%, transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(15, 23, 42, 0.9) 0%, #070b14 70%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      pointer-events: none;
+    }
+
+    /* Frosted Glass Panel */
+    .glass-panel {
+      background: rgba(14, 21, 38, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* Dynamic Active Turn Border Glow */
+    .main-vault-panel {
+      transition: border-color 0.4s ease, box-shadow 0.4s ease;
+      border-color: var(--active-accent-border, rgba(56, 189, 248, 0.35));
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 35px var(--active-glow);
+    }
+
+    /* Vault Character Tile Animations */
+    .vault-tile {
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .vault-tile.unlocked {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #34d399;
+      color: #34d399;
+      text-shadow: 0 0 16px rgba(52, 211, 153, 0.7);
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.25), inset 0 0 10px rgba(52, 211, 153, 0.15);
+    }
+
+    .vault-tile.failed {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: #fb7185;
+      color: #fb7185;
+      text-shadow: 0 0 14px rgba(251, 113, 133, 0.65);
+      box-shadow: 0 0 18px rgba(251, 113, 133, 0.22);
+    }
+
+    @keyframes vaultShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: vaultShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes clueSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .clue-revealed-anim {
+      animation: clueSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Tactile Answer Card */
+    .answer-card {
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .answer-card:not(:disabled):hover {
+      transform: translateY(-2px);
+      background: rgba(30, 41, 69, 0.9);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+    .answer-card:not(:disabled):active {
+      transform: translateY(0px) scale(0.99);
+    }
+    .answer-card.selected {
+      background: rgba(251, 191, 36, 0.14);
+      border-color: #fbbf24;
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.22), inset 0 0 0 1px rgba(251, 191, 36, 0.4);
+    }
+    .answer-card.correct-reveal {
+      background: rgba(52, 211, 153, 0.18) !important;
+      border-color: #34d399 !important;
+      box-shadow: 0 0 24px rgba(52, 211, 153, 0.28) !important;
+      opacity: 1 !important;
+    }
+    .answer-card.wrong-reveal {
+      background: rgba(251, 113, 133, 0.18) !important;
+      border-color: #fb7185 !important;
+      box-shadow: 0 0 20px rgba(251, 113, 133, 0.25) !important;
+      opacity: 1 !important;
+    }
+
+    /* Confetti Particle */
+    .spark-particle {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-400/30 selection:text-white">
+  <div class="cyber-bg"></div>
+
+  <main class="max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-7">
+    <!-- TOP HEADER BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-3">
+        <!-- Cyber Padlock Emblem -->
+        <div id="headerEmblem" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-900/90 border border-sky-400/40 flex items-center justify-center shadow-lg shadow-sky-500/10 transition-colors duration-300">
+          <svg id="headerLockIcon" class="w-6 h-6 text-sky-400 transition-colors duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-2xl sm:text-4xl font-extrabold tracking-wider text-white leading-none">
+              CLUE <span class="bg-gradient-to-r from-sky-400 to-purple-400 bg-clip-text text-transparent">LOCK</span>
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-widest bg-slate-800/90 text-slate-300 border border-slate-700/80">
+              Classroom Edition
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs font-mono tracking-[0.22em] text-slate-400 uppercase mt-1">
+            THINK · DISCOVER · UNLOCK
+          </p>
+        </div>
+      </div>
+
+      <!-- Utility Controls: Shuffle Toggle, Sound Toggle, How to Play -->
+      <div class="flex items-center gap-2">
+        <button id="toggleShuffleBtn" type="button" title="Toggle Round Order (Sequential vs Shuffled)"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+          <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="shuffleLabel">Order: Standard</span>
+        </button>
+
+        <button id="soundToggleBtn" type="button" title="Toggle Sound Effects"
+          class="p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-sky-400 border border-slate-700/80 transition cursor-pointer" aria-label="Toggle Sound">
+          <!-- Sound ON icon -->
+          <svg id="soundOnIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <!-- Sound OFF icon -->
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+
+        <button id="rulesToggleBtn" type="button"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer">
+          <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>How to Play</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- COLLAPSIBLE HOW TO PLAY DRAWER -->
+    <section id="rulesDrawer" class="hidden glass-panel rounded-2xl p-4 sm:p-5 mb-5 border-amber-400/30 transition-all">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="font-display text-sm font-bold uppercase tracking-wider text-amber-400 mb-1.5">
+            HOW TO PLAY · SECRET PASSWORD RULES
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Take turns with the other team. Reveal clues one by one. Select an answer whenever you are ready and lock it in.
+            Correct answers score <strong class="text-emerald-400">3, 2, or 1 point</strong> depending on the number of clues used.
+            A wrong answer loses <strong class="text-rose-400">1 point</strong>. Three correct answers in a row earn <strong class="text-amber-400">+2 bonus points</strong>.
+          </p>
+        </div>
+        <button id="closeRulesBtn" type="button" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer" aria-label="Close rules">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- MAIN GAME CONSOLE -->
+    <section id="mainVaultPanel" class="glass-panel main-vault-panel rounded-3xl p-4 sm:p-7">
+      
+      <!-- SCOREBOARD GRID -->
+      <div class="grid grid-cols-2 gap-3 sm:gap-4">
+        <!-- TEAM A CARD -->
+        <div id="boxA" class="relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/85 border-2 border-sky-400 shadow-[0_0_25px_rgba(56,189,248,0.18)] transition-all duration-300">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex items-center gap-2">
+              <span id="dotA" class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+              <span class="font-display text-xs sm:text-sm font-extrabold tracking-wider text-sky-400 uppercase">TEAM A</span>
+            </div>
+            <span id="streakA" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800/90 text-slate-400 border border-slate-700/70 transition-all">
+              🔥 0/3
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <strong id="scoreA" class="font-mono text-3xl sm:text-4xl font-extrabold text-white tracking-tight">0</strong>
+            <span id="turnBadgeA" class="text-[10px] font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-sky-400/15 text-sky-300 border border-sky-400/30">
+              ACTIVE
+            </span>
+          </div>
+        </div>
+
+        <!-- TEAM B CARD -->
+        <div id="boxB" class="relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/55 border border-slate-800 transition-all duration-300">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex items-center gap-2">
+              <span id="dotB" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+              <span class="font-display text-xs sm:text-sm font-extrabold tracking-wider text-purple-400 uppercase">TEAM B</span>
+            </div>
+            <span id="streakB" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800/90 text-slate-400 border border-slate-700/70 transition-all">
+              🔥 0/3
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between mt-1">
+            <strong id="scoreB" class="font-mono text-3xl sm:text-4xl font-extrabold text-white tracking-tight">0</strong>
+            <span id="turnBadgeB" class="hidden text-[10px] font-mono font-bold uppercase tracking-widest px-2 py-0.5 rounded-md bg-purple-400/15 text-purple-300 border border-purple-400/30">
+              ACTIVE
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROUND PROGRESS & TURN TELEMETRY -->
+      <div class="mt-4 pt-3.5 border-t border-slate-800/80">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono mb-2">
+          <div class="flex items-center gap-2.5">
+            <span id="roundLabel" class="font-bold text-slate-200 tracking-wider">ROUND 1 / 12</span>
+            <span class="text-slate-600">•</span>
+            <span id="turnLabel" class="font-bold text-sky-400 tracking-wider uppercase">TEAM A'S TURN</span>
+          </div>
+
+          <!-- LIVE POINTS POTENTIAL INDICATOR -->
+          <div class="flex items-center gap-1.5" title="Points awarded if solved right now">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider mr-0.5">Stake:</span>
+            <span id="ptsBadge3" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 transition-all">3 PTS</span>
+            <span id="ptsBadge2" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800/70 text-slate-500 border border-slate-700/60 transition-all">2 PTS</span>
+            <span id="ptsBadge1" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800/70 text-slate-500 border border-slate-700/60 transition-all">1 PT</span>
+          </div>
+        </div>
+
+        <!-- 12-Segment Progress Bar -->
+        <div id="progressSegments" class="grid grid-cols-12 gap-1 h-1.5" aria-hidden="true"></div>
+      </div>
+
+      <!-- DIGITAL VAULT LOCK DISPLAY -->
+      <div class="my-5 sm:my-6 rounded-2xl bg-slate-950/85 border border-slate-800/90 p-4 sm:p-6 text-center relative overflow-hidden">
+        <!-- Subtle top scanner accent -->
+        <div id="vaultTopBar" class="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-sky-400 to-transparent opacity-70 transition-colors duration-300"></div>
+        
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold tracking-[0.25em] text-slate-400 uppercase mb-3">
+          <svg id="vaultStatusIcon" class="w-3.5 h-3.5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span id="vaultHeaderTag">SECRET PASSWORD · ENCRYPTED</span>
+        </div>
+
+        <!-- Dynamic Character Slots -->
+        <div id="vaultSlots" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 my-1 min-h-[3.25rem] sm:min-h-[4rem]">
+          <!-- Rendered dynamically via JS -->
+        </div>
+
+        <p id="stagePrompt" class="text-xs sm:text-sm text-slate-400 font-medium mt-3">
+          Reveal Clue 01 to begin unlocking the password.
+        </p>
+      </div>
+
+      <!-- PROGRESSIVE CLUE DOSSIER -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">
+            INTELLIGENCE DOSSIER
+          </h3>
+          <span id="clueCounter" class="font-mono text-xs font-semibold text-slate-400">0 / 3 REVEALED</span>
+        </div>
+
+        <div class="space-y-2.5" id="clueContainer">
+          <!-- Clue 1 -->
+          <div id="clueCard1" class="rounded-xl p-3.5 bg-slate-900/60 border border-slate-800/90 flex items-center gap-3 transition-all">
+            <div id="clueBadge1" class="shrink-0 w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-slate-400">
+              01
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold tracking-wider uppercase text-slate-400">CLUE 01</span>
+                <span id="cluePtsTag1" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-500">3 PTS VALUE</span>
+              </div>
+              <p id="clueText1" class="text-sm sm:text-base font-medium text-slate-500 italic mt-0.5 truncate">
+                [ LOCKED — Click "Reveal Next Clue" ]
+              </p>
+            </div>
+          </div>
+
+          <!-- Clue 2 -->
+          <div id="clueCard2" class="rounded-xl p-3.5 bg-slate-900/60 border border-slate-800/90 flex items-center gap-3 transition-all">
+            <div id="clueBadge2" class="shrink-0 w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-slate-400">
+              02
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold tracking-wider uppercase text-slate-400">CLUE 02</span>
+                <span id="cluePtsTag2" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-500">2 PTS VALUE</span>
+              </div>
+              <p id="clueText2" class="text-sm sm:text-base font-medium text-slate-500 italic mt-0.5 truncate">
+                [ LOCKED — Awaiting Clearance ]
+              </p>
+            </div>
+          </div>
+
+          <!-- Clue 3 -->
+          <div id="clueCard3" class="rounded-xl p-3.5 bg-slate-900/60 border border-slate-800/90 flex items-center gap-3 transition-all">
+            <div id="clueBadge3" class="shrink-0 w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-slate-400">
+              03
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold tracking-wider uppercase text-slate-400">CLUE 03</span>
+                <span id="cluePtsTag3" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-500">1 PT VALUE</span>
+              </div>
+              <p id="clueText3" class="text-sm sm:text-base font-medium text-slate-500 italic mt-0.5 truncate">
+                [ LOCKED — Final Intel ]
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANSWER OPTIONS GRID -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <label class="font-mono text-xs font-bold uppercase tracking-widest text-slate-300">
+            CHOOSE THE CORRECT PASSWORD:
+          </label>
+          <span id="selectionHint" class="text-xs font-medium text-amber-400/90 hidden">
+            Ready to lock in!
+          </span>
+        </div>
+
+        <div id="answersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- PRIMARY ACTION BAR -->
+      <div class="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <button id="showClueBtn" type="button"
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-display font-bold text-sm tracking-wide bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span>REVEAL NEXT CLUE</span>
+          </button>
+
+          <button id="lockAnswerBtn" type="button" disabled
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-display font-bold text-sm tracking-wide bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg shadow-amber-400/20 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span>LOCK ANSWER</span>
+          </button>
+        </div>
+
+        <button id="nextRoundBtn" type="button" disabled
+          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-display font-bold text-sm tracking-wide bg-slate-800 hover:bg-slate-700 text-white border border-slate-600/80 disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer">
+          <span id="nextRoundLabel">NEXT ROUND</span>
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- LIVE FEEDBACK BANNER -->
+      <div id="statusBanner" aria-live="polite" class="mt-4 min-h-[3rem] rounded-xl px-4 py-3 bg-slate-900/75 border border-slate-800/80 flex items-center gap-3 text-sm font-semibold text-slate-300 transition-all">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+        <span id="statusText">Reveal Clue 01 to inspect the first intelligence hint.</span>
+      </div>
+    </section>
+
+    <!-- FOOTER & SAFE RESET CONTROL -->
+    <footer class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 px-2 text-xs text-slate-500">
+      <div>Made for classroom play · No internet connection needed</div>
+      
+      <div id="resetWrapper" class="flex items-center gap-2">
+        <button id="resetRequestBtn" type="button"
+          class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-rose-950/50 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 font-mono text-[11px] font-bold uppercase tracking-wider transition cursor-pointer">
+          RESET GAME
+        </button>
+        <!-- Inline confirmation state (zero browser alert/confirm dialogs) -->
+        <div id="resetConfirmGroup" class="hidden items-center gap-1.5 bg-rose-950/80 border border-rose-500/50 px-2.5 py-1 rounded-lg">
+          <span class="text-[11px] font-semibold text-rose-200">Reset scores?</span>
+          <button id="resetConfirmYes" type="button" class="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white font-bold text-[11px] cursor-pointer">Yes</button>
+          <button id="resetConfirmNo" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] cursor-pointer">Cancel</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- END-OF-GAME VICTORY / DRAW MODAL -->
+  <div id="victoryModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border-amber-400/40 shadow-2xl relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-sky-400 via-amber-400 to-purple-400"></div>
+      
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-3xl shadow-lg shadow-amber-400/10">
+        🏆
+      </div>
+      
+      <div class="font-mono text-xs font-bold uppercase tracking-[0.25em] text-amber-400 mb-1">
+        ALL 12 VAULTS COMPLETE
+      </div>
+      <h2 id="winnerHeading" class="font-display text-3xl sm:text-4xl font-extrabold text-white mb-2">
+        TEAM A WINS!
+      </h2>
+      <p id="winnerSubtext" class="text-sm text-slate-300 mb-6">
+        Outstanding detective work across all 12 rounds.
+      </p>
+
+      <!-- Final Score Comparison -->
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div id="finalCardA" class="rounded-2xl p-4 bg-slate-900/90 border border-sky-400/40">
+          <div class="font-display text-xs font-bold text-sky-400 uppercase tracking-wider">TEAM A</div>
+          <div id="finalScoreA" class="font-mono text-3xl font-extrabold text-white mt-1">0</div>
+          <div id="finalSolvedA" class="font-mono text-[11px] text-slate-400 mt-1">0 Solved</div>
+        </div>
+        <div id="finalCardB" class="rounded-2xl p-4 bg-slate-900/90 border border-purple-400/40">
+          <div class="font-display text-xs font-bold text-purple-400 uppercase tracking-wider">TEAM B</div>
+          <div id="finalScoreB" class="font-mono text-3xl font-extrabold text-white mt-1">0</div>
+          <div id="finalSolvedB" class="font-mono text-[11px] text-slate-400 mt-1">0 Solved</div>
+        </div>
+      </div>
+
+      <button id="modalPlayAgainBtn" type="button"
+        class="w-full py-3.5 px-6 rounded-xl font-display font-extrabold text-sm tracking-wider uppercase bg-gradient-to-r from-sky-400 to-purple-400 hover:opacity-95 text-slate-950 shadow-lg transition cursor-pointer">
+        PLAY AGAIN
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * CLUE LOCK — Original 12 Rounds Data (Preserved Verbatim)
+     */
+    const ROUNDS_DATA = [
+      { a: ['SCHOOL', 'AIRPORT', 'HOSPITAL', 'HOTEL'], c: ['It is a place where people travel.', 'You can find planes there.', 'People go there before a flight.'], x: 1 },
+      { a: ['UMBRELLA', 'BACKPACK', 'SANDWICH', 'CAMERA'], c: ['You can take it outside.', 'It helps you when it rains.', 'You hold it over your head.'], x: 0 },
+      { a: ['LIBRARY', 'CINEMA', 'RESTAURANT', 'MUSEUM'], c: ['People visit this place in their free time.', 'You can find many books there.', 'You can borrow a book there.'], x: 0 },
+      { a: ['KEY', 'PHONE', 'CLOCK', 'WALLET'], c: ['It is a small object.', 'You use it to open something.', 'It opens a door or a lock.'], x: 0 },
+      { a: ['DOLPHIN', 'EAGLE', 'TIGER', 'TURTLE'], c: ['It is an animal.', 'It lives in water.', 'It is a clever sea mammal.'], x: 0 },
+      { a: ['PIZZA', 'SOUP', 'SALAD', 'BURGER'], c: ['People eat it.', 'It is often round.', 'It usually has cheese and tomato.'], x: 0 },
+      { a: ['MOUNTAIN', 'BEACH', 'FOREST', 'DESERT'], c: ['It is a natural place.', 'It can be very high.', 'People climb to its top.'], x: 0 },
+      { a: ['ROBOT', 'PILOT', 'DOCTOR', 'TEACHER'], c: ['This is a kind of helper.', 'It can work with technology.', 'It is a machine that can move and do tasks.'], x: 0 },
+      { a: ['RAINBOW', 'CLOUD', 'LIGHTNING', 'SNOW'], c: ['You can see it in the sky.', 'It often appears after rain.', 'It has many colours.'], x: 0 },
+      { a: ['COMPASS', 'MAP', 'TICKET', 'PASSPORT'], c: ['It can help you on a journey.', 'It helps you find directions.', 'Its needle points north.'], x: 0 },
+      { a: ['GUITAR', 'DRUMS', 'PIANO', 'FLUTE'], c: ['It is used to make music.', 'You can play it with your hands.', 'It has strings and you can strum it.'], x: 0 },
+      { a: ['SATELLITE', 'ROCKET', 'PLANET', 'ASTRONAUT'], c: ['It is connected with space.', 'It moves around the Earth.', 'It sends signals and information from space.'], x: 0 }
+    ];
+
+    /**
+     * Offline Web Audio Synthesizer (Zero external assets required)
+     */
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureContext() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, type, duration, delay = 0, gainVal = 0.08) {
+        const audio = ensureContext();
+        if (!audio) return;
+        try {
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audio.currentTime + delay);
+
+          gain.gain.setValueAtTime(0.0001, audio.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(gainVal, audio.currentTime + delay + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + delay + duration);
+
+          osc.connect(gain);
+          gain.connect(audio.destination);
+          osc.start(audio.currentTime + delay);
+          osc.stop(audio.currentTime + delay + duration + 0.02);
+        } catch (e) {
+          // Ignore audio errors on restricted environments
+        }
+      }
+
+      return {
+        isEnabled: () => enabled,
+        toggle: () => {
+          enabled = !enabled;
+          if (enabled) playTone(580, 'sine', 0.1, 0, 0.06);
+          return enabled;
+        },
+        click: () => playTone(520, 'triangle', 0.07, 0, 0.06),
+        clue: (step) => {
+          const base = 440 + step * 90;
+          playTone(base, 'sine', 0.16, 0, 0.07);
+          playTone(base * 1.25, 'sine', 0.22, 0.07, 0.06);
+        },
+        unlockSuccess: (bonus = false) => {
+          playTone(523.25, 'triangle', 0.18, 0, 0.09);     // C5
+          playTone(659.25, 'triangle', 0.18, 0.08, 0.09);  // E5
+          playTone(783.99, 'triangle', 0.24, 0.16, 0.09);  // G5
+          playTone(1046.50, 'sine', 0.42, 0.24, 0.1);      // C6
+          if (bonus) {
+            playTone(1318.51, 'sine', 0.45, 0.34, 0.09);   // E6
+          }
+        },
+        wrongBuzz: () => {
+          playTone(185, 'sawtooth', 0.22, 0, 0.07);
+          playTone(155, 'sawtooth', 0.32, 0.14, 0.07);
+        }
+      };
+    })();
+
+    /**
+     * Game State Management
+     */
+    let shuffleRounds = false;
+    let roundOrder = [...ROUNDS_DATA.keys()];
+    let currentRoundIdx = 0;
+    let activeTeam = 0; // 0 = Team A, 1 = Team B
+    let scores = [0, 0];
+    let streaks = [0, 0];
+    let solvedCounts = [0, 0];
+    let roundResults = Array(ROUNDS_DATA.length).fill(null); // 'A', 'B', or 'miss'
+
+    // Per-round state
+    let cluesRevealed = 0;
+    let currentOptions = []; // Array of { text, isCorrect }
+    let selectedOptionIdx = null;
+    let roundFinished = false;
+    let lastAnswerCorrect = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    /**
+     * Fisher-Yates Shuffle helper
+     */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /**
+     * Prepare options for the current round (shuffles option positions so 'A' isn't predictable)
+     */
+    function prepareRoundOptions() {
+      const rawRound = ROUNDS_DATA[roundOrder[currentRoundIdx]];
+      const mapped = rawRound.a.map((word, idx) => ({
+        text: word,
+        isCorrect: idx === rawRound.x
+      }));
+      currentOptions = shuffleArray(mapped);
+    }
+
+    /**
+     * Celebratory particle burst from the vault display
+     */
+    function triggerVaultBurst() {
+      const vaultEl = $('vaultSlots');
+      if (!vaultEl) return;
+      const rect = vaultEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const colors = ['#34d399', '#38bdf8', '#fbbf24', '#c084fc'];
+
+      for (let i = 0; i < 26; i++) {
+        const p = document.createElement('div');
+        p.className = 'spark-particle';
+        p.style.backgroundColor = colors[i % colors.length];
+        p.style.left = `${centerX}px`;
+        p.style.top = `${centerY}px`;
+        document.body.appendChild(p);
+
+        const angle = (Math.PI * 2 * i) / 26 + (Math.random() - 0.5) * 0.4;
+        const velocity = 65 + Math.random() * 95;
+        const dx = Math.cos(angle) * velocity;
+        const dy = Math.sin(angle) * velocity - 25;
+
+        p.animate([
+          { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.2) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+        ], {
+          duration: 650 + Math.random() * 300,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        }).onfinish = () => p.remove();
+      }
+    }
+
+    /**
+     * Update Team Theme Aura & Scoreboards
+     */
+    function updateTeamTheme() {
+      const isTeamA = activeTeam === 0;
+      const root = document.documentElement;
+      root.style.setProperty('--active-accent', isTeamA ? '#38bdf8' : '#c084fc');
+      root.style.setProperty('--active-accent-border', isTeamA ? 'rgba(56, 189, 248, 0.42)' : 'rgba(192, 132, 252, 0.42)');
+      root.style.setProperty('--active-glow', isTeamA ? 'rgba(56, 189, 248, 0.16)' : 'rgba(192, 132, 252, 0.16)');
+
+      // Scoreboard cards
+      const boxA = $('boxA');
+      const boxB = $('boxB');
+      if (isTeamA) {
+        boxA.className = 'relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/90 border-2 border-sky-400 shadow-[0_0_25px_rgba(56,189,248,0.2)] transition-all duration-300';
+        boxB.className = 'relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/50 border border-slate-800/90 opacity-75 transition-all duration-300';
+        $('dotA').className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+        $('dotB').className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+        $('turnBadgeA').classList.remove('hidden');
+        $('turnBadgeB').classList.add('hidden');
+        $('turnLabel').textContent = "TEAM A'S TURN";
+        $('turnLabel').className = 'font-bold text-sky-400 tracking-wider uppercase';
+        $('vaultTopBar').className = 'absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-sky-400 to-transparent opacity-80 transition-colors duration-300';
+      } else {
+        boxB.className = 'relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/90 border-2 border-purple-400 shadow-[0_0_25px_rgba(192,132,252,0.2)] transition-all duration-300';
+        boxA.className = 'relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/50 border border-slate-800/90 opacity-75 transition-all duration-300';
+        $('dotB').className = 'w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse';
+        $('dotA').className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+        $('turnBadgeB').classList.remove('hidden');
+        $('turnBadgeA').classList.add('hidden');
+        $('turnLabel').textContent = "TEAM B'S TURN";
+        $('turnLabel').className = 'font-bold text-purple-400 tracking-wider uppercase';
+        $('vaultTopBar').className = 'absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-purple-400 to-transparent opacity-80 transition-colors duration-300';
+      }
+
+      // Scores & Streaks
+      $('scoreA').textContent = scores[0];
+      $('scoreB').textContent = scores[1];
+
+      const streakAEl = $('streakA');
+      const streakBEl = $('streakB');
+      streakAEl.textContent = `🔥 ${streaks[0]}/3`;
+      streakBEl.textContent = `🔥 ${streaks[1]}/3`;
+
+      streakAEl.className = streaks[0] > 0
+        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 transition-all'
+        : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800/90 text-slate-400 border border-slate-700/70 transition-all';
+
+      streakBEl.className = streaks[1] > 0
+        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 transition-all'
+        : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-800/90 text-slate-400 border border-slate-700/70 transition-all';
+    }
+
+    /**
+     * Render 12-Segment Round Progress Bar
+     */
+    function renderProgressSegments() {
+      const container = $('progressSegments');
+      container.innerHTML = '';
+      for (let i = 0; i < ROUNDS_DATA.length; i++) {
+        const seg = document.createElement('div');
+        let bgClass = 'bg-slate-800/90';
+        if (roundResults[i] === 'A') bgClass = 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]';
+        else if (roundResults[i] === 'B') bgClass = 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.5)]';
+        else if (roundResults[i] === 'miss') bgClass = 'bg-rose-500/80';
+        else if (i === currentRoundIdx) bgClass = 'bg-slate-400 animate-pulse';
+
+        seg.className = `rounded-full transition-all duration-300 ${bgClass}`;
+        container.appendChild(seg);
+      }
+    }
+
+    /**
+     * Render Digital Vault Lock Letter Slots
+     */
+    function renderVaultLock() {
+      const rawRound = ROUNDS_DATA[roundOrder[currentRoundIdx]];
+      const secretWord = rawRound.a[rawRound.x];
+      const vaultSlots = $('vaultSlots');
+      vaultSlots.innerHTML = '';
+      vaultSlots.classList.remove('animate-shake');
+
+      const isTeamA = activeTeam === 0;
+      const accentText = isTeamA ? 'text-sky-400' : 'text-purple-400';
+
+      if (!roundFinished) {
+        $('vaultHeaderTag').textContent = `SECRET PASSWORD · ${secretWord.length} LETTERS`;
+        $('vaultStatusIcon').className = `w-3.5 h-3.5 ${accentText}`;
+      } else if (lastAnswerCorrect) {
+        $('vaultHeaderTag').textContent = 'VAULT UNLOCKED · ACCESS GRANTED';
+        $('vaultStatusIcon').className = 'w-3.5 h-3.5 text-emerald-400';
+      } else {
+        $('vaultHeaderTag').textContent = 'ACCESS DENIED · TRUE PASSWORD';
+        $('vaultStatusIcon').className = 'w-3.5 h-3.5 text-rose-400';
+        void vaultSlots.offsetWidth; // trigger reflow for shake
+        vaultSlots.classList.add('animate-shake');
+      }
+
+      [...secretWord].forEach((char, idx) => {
+        const tile = document.createElement('div');
+        tile.className = 'vault-tile w-9 h-12 sm:w-12 sm:h-14 rounded-xl bg-slate-900 border border-slate-700/90 flex items-center justify-center font-mono text-xl sm:text-3xl font-extrabold select-none';
+
+        if (!roundFinished) {
+          // Encrypted state: subtle pulsing dot / asterisk
+          tile.innerHTML = `<span class="${accentText} opacity-80">•</span>`;
+        } else {
+          tile.textContent = char;
+          if (lastAnswerCorrect) {
+            setTimeout(() => tile.classList.add('unlocked'), idx * 45);
+          } else {
+            tile.classList.add('failed');
+          }
+        }
+        vaultSlots.appendChild(tile);
+      });
+    }
+
+    /**
+     * Update Stake / Points Potential Badges
+     */
+    function updatePointsPotential() {
+      const potential = cluesRevealed <= 1 ? 3 : cluesRevealed === 2 ? 2 : 1;
+      const badges = [
+        { el: $('ptsBadge3'), pts: 3 },
+        { el: $('ptsBadge2'), pts: 2 },
+        { el: $('ptsBadge1'), pts: 1 }
+      ];
+
+      badges.forEach(({ el, pts }) => {
+        if (roundFinished) {
+          el.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800/50 text-slate-600 border border-slate-800 transition-all';
+        } else if (pts === potential) {
+          el.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/60 shadow-[0_0_12px_rgba(52,211,153,0.2)] transition-all';
+        } else {
+          el.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800/70 text-slate-500 border border-slate-700/60 transition-all';
+        }
+      });
+    }
+
+    /**
+     * Render Clue Dossier Cards
+     */
+    function renderClues() {
+      const rawRound = ROUNDS_DATA[roundOrder[currentRoundIdx]];
+      const isTeamA = activeTeam === 0;
+      $('clueCounter').textContent = `${cluesRevealed} / 3 REVEALED`;
+
+      for (let n = 1; n <= 3; n++) {
+        const card = $(`clueCard${n}`);
+        const badge = $(`clueBadge${n}`);
+        const textEl = $(`clueText${n}`);
+        const ptsTag = $(`cluePtsTag${n}`);
+        const isShown = n <= cluesRevealed;
+
+        if (isShown) {
+          card.className = isTeamA
+            ? 'rounded-xl p-3.5 bg-slate-900/95 border border-sky-400/40 flex items-center gap-3 shadow-md transition-all clue-revealed-anim'
+            : 'rounded-xl p-3.5 bg-slate-900/95 border border-purple-400/40 flex items-center gap-3 shadow-md transition-all clue-revealed-anim';
+
+          badge.className = isTeamA
+            ? 'shrink-0 w-9 h-9 rounded-lg bg-sky-400/15 border border-sky-400/50 flex items-center justify-center font-mono text-xs font-extrabold text-sky-300'
+            : 'shrink-0 w-9 h-9 rounded-lg bg-purple-400/15 border border-purple-400/50 flex items-center justify-center font-mono text-xs font-extrabold text-purple-300';
+
+          textEl.textContent = rawRound.c[n - 1];
+          textEl.className = 'text-sm sm:text-base font-semibold text-white mt-0.5';
+
+          ptsTag.className = n === cluesRevealed && !roundFinished
+            ? 'text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+            : 'text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-400';
+        } else {
+          card.className = 'rounded-xl p-3.5 bg-slate-900/45 border border-slate-800/80 flex items-center gap-3 transition-all';
+          badge.className = 'shrink-0 w-9 h-9 rounded-lg bg-slate-800/80 border border-slate-700/80 flex items-center justify-center font-mono text-xs font-bold text-slate-500';
+          textEl.textContent = n === 1
+            ? '[ LOCKED — Reveal Clue 01 to begin ]'
+            : n === 2
+              ? '[ LOCKED — Awaiting Clearance ]'
+              : '[ LOCKED — Final Intel ]';
+          textEl.className = 'text-xs sm:text-sm font-medium text-slate-500 italic mt-0.5';
+          ptsTag.className = 'text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800/70 text-slate-500';
+        }
+      }
+    }
+
+    /**
+     * Render Interactive Answer Cards
+     */
+    function renderAnswers() {
+      const grid = $('answersGrid');
+      grid.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+
+      currentOptions.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = roundFinished;
+
+        let cardStateClass = 'bg-slate-900/80 border-slate-700/80 text-slate-100';
+        let keycapClass = 'bg-slate-800 text-slate-300 border-slate-600/80';
+        let statusIconHTML = '';
+
+        if (roundFinished) {
+          if (opt.isCorrect) {
+            cardStateClass = 'correct-reveal text-white';
+            keycapClass = 'bg-emerald-400 text-slate-950 border-emerald-300';
+            statusIconHTML = `<span class="text-xs font-mono font-bold text-emerald-300 uppercase">✓ UNLOCKED</span>`;
+          } else if (idx === selectedOptionIdx && !opt.isCorrect) {
+            cardStateClass = 'wrong-reveal text-white';
+            keycapClass = 'bg-rose-400 text-slate-950 border-rose-300';
+            statusIconHTML = `<span class="text-xs font-mono font-bold text-rose-300 uppercase">✕ WRONG</span>`;
+          } else {
+            cardStateClass = 'bg-slate-900/40 border-slate-800/60 text-slate-500 opacity-50';
+          }
+        } else if (idx === selectedOptionIdx) {
+          cardStateClass = 'selected text-white';
+          keycapClass = 'bg-amber-400 text-slate-950 border-amber-300';
+          statusIconHTML = `<span class="text-[11px] font-mono font-bold text-amber-300 uppercase">SELECTED</span>`;
+        }
+
+        btn.className = `answer-card w-full rounded-2xl p-3.5 sm:p-4 border text-left flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default ${cardStateClass}`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="shrink-0 w-8 h-8 rounded-lg border font-mono text-sm font-extrabold flex items-center justify-center transition-colors ${keycapClass}">
+              ${letters[idx]}
+            </span>
+            <span class="font-display text-base sm:text-lg font-bold tracking-wide truncate">
+              ${opt.text}
+            </span>
+          </div>
+          ${statusIconHTML}
+        `;
+
+        btn.onclick = () => {
+          if (roundFinished) return;
+          SoundFX.click();
+          selectedOptionIdx = idx;
+          renderAnswers();
+          updateActionButtons();
+        };
+
+        grid.appendChild(btn);
+      });
+    }
+
+    /**
+     * Update Action Buttons & Prompt Guidance
+     */
+    function updateActionButtons() {
+      $('showClueBtn').disabled = cluesRevealed >= 3 || roundFinished;
+      $('lockAnswerBtn').disabled = selectedOptionIdx === null || cluesRevealed === 0 || roundFinished;
+      $('nextRoundBtn').disabled = !roundFinished;
+
+      $('nextRoundLabel').textContent = currentRoundIdx === ROUNDS_DATA.length - 1 ? 'FINISH GAME' : 'NEXT ROUND';
+
+      if (!roundFinished) {
+        if (cluesRevealed === 0) {
+          $('stagePrompt').textContent = 'Reveal Clue 01 first, then choose your password.';
+          $('selectionHint').classList.toggle('hidden', selectedOptionIdx === null);
+          if (selectedOptionIdx !== null) {
+            $('selectionHint').textContent = 'Reveal Clue 01 to unlock submission';
+          }
+        } else {
+          $('stagePrompt').textContent = `${cluesRevealed} of 3 clues revealed — Lock in your answer or reveal another clue.`;
+          $('selectionHint').classList.toggle('hidden', selectedOptionIdx === null);
+          if (selectedOptionIdx !== null) {
+            $('selectionHint').textContent = 'Ready to lock in!';
+          }
+        }
+      } else {
+        $('selectionHint').classList.add('hidden');
+      }
+    }
+
+    /**
+     * Set Status Feedback Banner
+     */
+    function setStatusBanner(message, tone = 'neutral') {
+      const banner = $('statusBanner');
+      const dot = $('statusDot');
+      const text = $('statusText');
+      text.textContent = message;
+
+      if (tone === 'success') {
+        banner.className = 'mt-4 min-h-[3rem] rounded-xl px-4 py-3 bg-emerald-950/60 border border-emerald-500/40 flex items-center gap-3 text-sm font-bold text-emerald-300 transition-all';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      } else if (tone === 'error') {
+        banner.className = 'mt-4 min-h-[3rem] rounded-xl px-4 py-3 bg-rose-950/60 border border-rose-500/40 flex items-center gap-3 text-sm font-bold text-rose-300 transition-all';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0';
+      } else if (tone === 'gold') {
+        banner.className = 'mt-4 min-h-[3rem] rounded-xl px-4 py-3 bg-amber-950/50 border border-amber-500/40 flex items-center gap-3 text-sm font-bold text-amber-300 transition-all';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+      } else {
+        banner.className = 'mt-4 min-h-[3rem] rounded-xl px-4 py-3 bg-slate-900/75 border border-slate-800/80 flex items-center gap-3 text-sm font-semibold text-slate-300 transition-all';
+        dot.className = `w-2 h-2 rounded-full ${activeTeam === 0 ? 'bg-sky-400' : 'bg-purple-400'} shrink-0`;
+      }
+    }
+
+    /**
+     * Full UI Render
+     */
+    function renderAll() {
+      $('roundLabel').textContent = `ROUND ${currentRoundIdx + 1} / ${ROUNDS_DATA.length}`;
+      updateTeamTheme();
+      renderProgressSegments();
+      renderVaultLock();
+      updatePointsPotential();
+      renderClues();
+      renderAnswers();
+      updateActionButtons();
+    }
+
+    /**
+     * Reveal Next Clue Action
+     */
+    function handleRevealClue() {
+      if (cluesRevealed >= 3 || roundFinished) return;
+      cluesRevealed++;
+      SoundFX.clue(cluesRevealed);
+      renderAll();
+
+      const potential = 4 - cluesRevealed;
+      setStatusBanner(
+        `Clue 0${cluesRevealed} revealed (${potential} pt${potential > 1 ? 's' : ''} at stake). Decide when to lock your answer!`,
+        'neutral'
+      );
+    }
+
+    /**
+     * Lock Answer & Evaluate Score Action
+     */
+    function handleLockAnswer() {
+      if (selectedOptionIdx === null || cluesRevealed === 0 || roundFinished) return;
+
+      const rawRound = ROUNDS_DATA[roundOrder[currentRoundIdx]];
+      const trueWord = rawRound.a[rawRound.x];
+      const chosenObj = currentOptions[selectedOptionIdx];
+      const isCorrect = chosenObj.isCorrect;
+
+      roundFinished = true;
+      lastAnswerCorrect = isCorrect;
+
+      if (isCorrect) {
+        const earnedPoints = 4 - cluesRevealed; // 3, 2, or 1
+        scores[activeTeam] = Math.max(0, scores[activeTeam] + earnedPoints);
+        streaks[activeTeam]++;
+        solvedCounts[activeTeam]++;
+        roundResults[currentRoundIdx] = activeTeam === 0 ? 'A' : 'B';
+
+        if (streaks[activeTeam] === 3) {
+          scores[activeTeam] += 2;
+          streaks[activeTeam] = 0;
+          SoundFX.unlockSuccess(true);
+          triggerVaultBurst();
+          $('stagePrompt').textContent = `Vault cracked! +${earnedPoints} pts + 2 streak bonus pts!`;
+          setStatusBanner(
+            `Correct! "${trueWord}" — +${earnedPoints} points and +2 bonus points for three wins in a row!`,
+            'gold'
+          );
+        } else {
+          SoundFX.unlockSuccess(false);
+          triggerVaultBurst();
+          $('stagePrompt').textContent = `Vault cracked! +${earnedPoints} point${earnedPoints > 1 ? 's' : ''} awarded.`;
+          setStatusBanner(
+            `Correct! ${trueWord} — +${earnedPoints} point(s).`,
+            'success'
+          );
+        }
+      } else {
+        scores[activeTeam] = Math.max(0, scores[activeTeam] - 1);
+        streaks[activeTeam] = 0;
+        roundResults[currentRoundIdx] = 'miss';
+        SoundFX.wrongBuzz();
+        $('stagePrompt').textContent = `Vault locked down. The secret password was ${trueWord}.`;
+        setStatusBanner(
+          `Not quite! The password was ${trueWord}. -1 point.`,
+          'error'
+        );
+      }
+
+      renderAll();
+    }
+
+    /**
+     * Advance to Next Round or Show Final Modal
+     */
+    function handleNextRound() {
+      if (!roundFinished) return;
+      SoundFX.click();
+
+      if (currentRoundIdx === ROUNDS_DATA.length - 1) {
+        showVictoryModal();
+        return;
+      }
+
+      currentRoundIdx++;
+      activeTeam = 1 - activeTeam;
+      cluesRevealed = 0;
+      selectedOptionIdx = null;
+      roundFinished = false;
+      lastAnswerCorrect = false;
+      prepareRoundOptions();
+      renderAll();
+      setStatusBanner(`Team ${activeTeam === 0 ? 'A' : 'B'}'s turn! Reveal Clue 01 to begin.`, 'neutral');
+    }
+
+    /**
+     * Show End-of-Game Celebration Modal
+     */
+    function showVictoryModal() {
+      $('finalScoreA').textContent = scores[0];
+      $('finalScoreB').textContent = scores[1];
+      $('finalSolvedA').textContent = `${solvedCounts[0]} Vaults Solved`;
+      $('finalSolvedB').textContent = `${solvedCounts[1]} Vaults Solved`;
+
+      if (scores[0] === scores[1]) {
+        $('winnerHeading').textContent = "IT'S A DRAW!";
+        $('winnerSubtext').textContent = 'Both teams tied after 12 intense rounds of code-breaking.';
+      } else if (scores[0] > scores[1]) {
+        $('winnerHeading').textContent = 'TEAM A WINS!';
+        $('winnerSubtext').textContent = `Team A takes the victory ${scores[0]} to ${scores[1]}!`;
+      } else {
+        $('winnerHeading').textContent = 'TEAM B WINS!';
+        $('winnerSubtext').textContent = `Team B takes the victory ${scores[1]} to ${scores[0]}!`;
+      }
+
+      SoundFX.unlockSuccess(true);
+      $('victoryModal').classList.remove('hidden');
+    }
+
+    /**
+     * Reset Entire Game
+     */
+    function resetGame() {
+      roundOrder = shuffleRounds ? shuffleArray([...ROUNDS_DATA.keys()]) : [...ROUNDS_DATA.keys()];
+      currentRoundIdx = 0;
+      activeTeam = 0;
+      scores = [0, 0];
+      streaks = [0, 0];
+      solvedCounts = [0, 0];
+      roundResults = Array(ROUNDS_DATA.length).fill(null);
+      cluesRevealed = 0;
+      selectedOptionIdx = null;
+      roundFinished = false;
+      lastAnswerCorrect = false;
+
+      $('victoryModal').classList.add('hidden');
+      $('resetConfirmGroup').classList.add('hidden');
+      $('resetConfirmGroup').classList.remove('flex');
+      $('resetRequestBtn').classList.remove('hidden');
+
+      prepareRoundOptions();
+      renderAll();
+      setStatusBanner('Game reset! Team A starts Round 1 — reveal Clue 01.', 'neutral');
+    }
+
+    /**
+     * Event Listeners Setup
+     */
+    $('showClueBtn').addEventListener('click', handleRevealClue);
+    $('lockAnswerBtn').addEventListener('click', handleLockAnswer);
+    $('nextRoundBtn').addEventListener('click', handleNextRound);
+    $('modalPlayAgainBtn').addEventListener('click', () => {
+      SoundFX.click();
+      resetGame();
+    });
+
+    // Sound Toggle
+    $('soundToggleBtn').addEventListener('click', () => {
+      const isOn = SoundFX.toggle();
+      $('soundOnIcon').classList.toggle('hidden', !isOn);
+      $('soundOffIcon').classList.toggle('hidden', isOn);
+    });
+
+    // Shuffle Mode Toggle
+    $('toggleShuffleBtn').addEventListener('click', () => {
+      SoundFX.click();
+      shuffleRounds = !shuffleRounds;
+      $('shuffleLabel').textContent = shuffleRounds ? 'Order: Shuffled' : 'Order: Standard';
+      resetGame();
+    });
+
+    // How to Play Drawer
+    $('rulesToggleBtn').addEventListener('click', () => {
+      SoundFX.click();
+      $('rulesDrawer').classList.toggle('hidden');
+    });
+    $('closeRulesBtn').addEventListener('click', () => {
+      SoundFX.click();
+      $('rulesDrawer').classList.add('hidden');
+    });
+
+    // Safe Inline Reset Confirmation
+    $('resetRequestBtn').addEventListener('click', () => {
+      SoundFX.click();
+      $('resetRequestBtn').classList.add('hidden');
+      $('resetConfirmGroup').classList.remove('hidden');
+      $('resetConfirmGroup').classList.add('flex');
+    });
+    $('resetConfirmNo').addEventListener('click', () => {
+      SoundFX.click();
+      $('resetConfirmGroup').classList.add('hidden');
+      $('resetConfirmGroup').classList.remove('flex');
+      $('resetRequestBtn').classList.remove('hidden');
+    });
+    $('resetConfirmYes').addEventListener('click', () => {
+      SoundFX.click();
+      resetGame();
+    });
+
+    // Keyboard Shortcuts (1-3 for clues, A-D for options, Enter to lock/advance)
+    document.addEventListener('keydown', (e) => {
+      if (!$('victoryModal').classList.contains('hidden')) return;
+      const key = e.key.toUpperCase();
+      if (['A', 'B', 'C', 'D'].includes(key) && !roundFinished) {
+        const idx = key.charCodeAt(0) - 65;
+        if (idx < currentOptions.length) {
+          SoundFX.click();
+          selectedOptionIdx = idx;
+          renderAnswers();
+          updateActionButtons();
+        }
+      } else if (key === ' ' && !roundFinished && cluesRevealed < 3) {
+        e.preventDefault();
+        handleRevealClue();
+      } else if (key === 'ENTER') {
+        if (!roundFinished && selectedOptionIdx !== null && cluesRevealed > 0) {
+          handleLockAnswer();
+        } else if (roundFinished) {
+          handleNextRound();
+        }
+      }
+    });
+
+    // Initialize Game
+    prepareRoundOptions();
+    renderAll();
+  </script>
+</body>
+</html>
+```
